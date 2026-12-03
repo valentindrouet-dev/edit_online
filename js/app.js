@@ -31,6 +31,7 @@ import {
 import { choisirCoup, choisirDerushage, choisirDefausse, choisirDepart } from './ai.js';
 import { cfgDeTable,
   compter, SOURCES_LABEL, objsEffectifs, raccordBonifie, compteIcone, compteCible, compteGroupes, bancVide,
+  estRaccord,
 } from './scoring.js';
 import { releve, voler, stopperVols } from './anim.js';
 import { campagne } from './lab.js';
@@ -270,11 +271,73 @@ function topbar(actif) {
 
 const pied = () => `<div class="pied">Version ${VERSION} — compilée le ${BUILD_DATE}</div>`;
 
+/**
+ * Pose un HTML neuf dans `el` en GARDANT les images déjà affichées. Repeindre la
+ * table remplaçait chaque carte par une image neuve : le temps que Safari la
+ * redécode, la carte clignotait en rectangle vide — à chaque coup, sur toute
+ * la table. Ici, chaque image du nouveau rendu reprend, à source égale, l'élément
+ * déjà chargé et décodé ; seules les cartes vraiment nouvelles se chargent.
+ */
+function poserHTML(el, s) {
+  const gardees = new Map();
+  for (const im of el.querySelectorAll('img')) {
+    if (!im.complete || !im.naturalWidth) continue;
+    const k = im.getAttribute('src');
+    if (!gardees.has(k)) gardees.set(k, []);
+    gardees.get(k).push(im);
+  }
+  if (!gardees.size) { el.innerHTML = s; return; }
+  const neuf = document.createElement('div');
+  neuf.innerHTML = s;
+  for (const im of neuf.querySelectorAll('img')) {
+    const ancienne = (gardees.get(im.getAttribute('src')) || []).shift();
+    if (!ancienne) continue;
+    for (const a of [...ancienne.attributes]) if (!im.hasAttribute(a.name)) ancienne.removeAttribute(a.name);
+    for (const a of [...im.attributes]) if (ancienne.getAttribute(a.name) !== a.value) ancienne.setAttribute(a.name, a.value);
+    im.replaceWith(ancienne);
+  }
+  el.replaceChildren(...neuf.childNodes);
+}
+
+// La pastille de points d'une ligne et son fantôme, au bout : ils gardent leur
+// taille quand les cartes rapetissent (`.banc-piste.lignes .ligne`).
+const BADGES_LIGNE = 108;
+// En dessous, les cartes deviendraient illisibles : le banc défile plutôt.
+const ECHELLE_MIN = 0.5;
+
+/**
+ * Chaque banc tient dans sa largeur : ses cartes rapetissent (`--k`) plutôt que
+ * de déborder sur la colonne voisine. La largeur voulue (`data-largeur`) vient
+ * du banc lui-même, emplacements de pose compris : viser une carte ne change
+ * donc pas l'échelle — rien ne saute —, et l'aperçu tient dans le banc.
+ */
+function ajusterBancs(racine = app) {
+  const pistes = racine.matches && racine.matches('.banc-piste[data-largeur]')
+    ? [racine] : racine.querySelectorAll('.banc-piste[data-largeur]');
+  for (const piste of pistes) {
+    const banc = piste.closest('.banc');
+    if (!banc || !banc.clientWidth) continue;
+    const cs = getComputedStyle(banc);
+    const dispo = banc.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - BADGES_LIGNE;
+    const k = Math.min(1, dispo / Math.max(1, +piste.dataset.largeur));
+    banc.classList.toggle('serre', k < ECHELLE_MIN);
+    piste.style.setProperty('--k', String(Math.floor(Math.max(ECHELLE_MIN, k) * 100) / 100));
+  }
+}
+let ajustementPrevu = false;
+window.addEventListener('resize', () => {
+  if (ajustementPrevu) return;
+  ajustementPrevu = true;
+  requestAnimationFrame(() => { ajustementPrevu = false; ajusterBancs(); });
+});
+
 function html(s, garderDefilement = false) {
   if (apercuEl) apercuEl.classList.remove('visible');
   document.body.classList.toggle('sans-points', store.cfg.pointsSurCartes === false);
   const y = window.scrollY;
-  app.innerHTML = s;
+  poserHTML(app, s);
+  // Avant la première image : la table s'affiche directement à la bonne échelle.
+  ajusterBancs();
   // Repeindre la table ne doit pas ramener la page en haut.
   if (garderDefilement && y) window.scrollTo({ top: y, behavior: 'instant' });
   app.querySelectorAll('[data-go]').forEach((el) => {
@@ -690,6 +753,29 @@ function colonneAncrage(sequences) {
   return { avant, apres };
 }
 
+/**
+ * La largeur que demande un banc, à l'échelle 1 : ses séquences calées sur la
+ * colonne d'ancrage, plus la place d'un emplacement de pose au bout de chacune
+ * — un Gros Plan, ou un Plan Large derrière un Raccord. Elle ne dépend que des
+ * cartes posées, pas de celle que l'on vise : l'échelle reste la même pendant
+ * qu'on choisit, et ne change qu'une fois la carte posée.
+ */
+function largeurPiste(sequences, col) {
+  let deborde = 0;
+  for (const seq of sequences) {
+    if (!seq.length) continue;
+    const gauche = col.avant - ancreDe(seq);
+    const droite = col.apres - (largeurSeq(seq) - ancreDe(seq));
+    let k = seq.findIndex((p) => p.ancre);
+    if (k < 0) k = seq.findIndex((p) => p.format === 'PL' || p.format === 'DEP');
+    if (k < 0) k = 0;
+    const place = (p) => (estRaccord(p) ? LARGEUR_BANC.PL : LARGEUR_BANC.GP);
+    if (k < 3) deborde = Math.max(deborde, place(seq[0]) - gauche);
+    if (seq.length - 1 - k < 3) deborde = Math.max(deborde, place(seq[seq.length - 1]) - droite);
+  }
+  return Math.ceil(Math.max(LARGEUR_BANC.PL, col.avant + col.apres + 2 * deborde));
+}
+
 function bancBloc(st, i, titre, interactif) {
   const banc = st.bancs[i];
   // Ce que chaque carte rapporte ici et maintenant. Un plan qui porte deux
@@ -784,7 +870,7 @@ function bancBloc(st, i, titre, interactif) {
     morceaux.push('<div class="ligne">');
     morceaux.push(`<span class="ligne-pts ${(ptsLigne[si] || 0) < 0 ? 'negatif' : ((ptsLigne[si] || 0) ? '' : 'nul')}"
       title="Ce que cette séquence rapporte">${ptsLigne[si] || 0}</span>`);
-    morceaux.push(`<div class="ligne-fil" style="padding-left:${gauche}px;padding-right:${droite}px">`);
+    morceaux.push(`<div class="ligne-fil" style="padding-left:calc(${gauche}px * var(--k, 1));padding-right:calc(${droite}px * var(--k, 1))">`);
     morceaux.push('<div class="ligne-corps">');
     morceaux.push(`<div class="bord gauche">${fente(coups.filter((c) => c.action === 'ETENDRE' && c.seq === si && c.cote === 'gauche'))}</div>`);
     morceaux.push('<div class="sequence">');
@@ -797,7 +883,7 @@ function bancBloc(st, i, titre, interactif) {
   // les deux bandes désigneraient le même coup : une seule suffit.
   if (n) morceaux.push(bande(coups.filter((c) => c.action === 'NOUVELLE_SEQUENCE' && c.pos === n)));
 
-  const banche = `<div class="banc ${coups.length ? 'vise' : ''}" data-banc="${i}"><div class="banc-piste lignes">${morceaux.join('')}</div></div>`;
+  const banche = `<div class="banc ${coups.length ? 'vise' : ''}" data-banc="${i}"><div class="banc-piste lignes" data-largeur="${largeurPiste(banc.sequences, col)}">${morceaux.join('')}</div></div>`;
   // Sans titre, on ne veut que le banc : c'est ce que demande le compte rendu
   // de fin de partie, qui donne le nom de la joueuse à sa façon.
   if (titre === null) return banche;
@@ -847,8 +933,11 @@ function rafraichirVisee(st) {
   if (!piste) return vuePartie(false);
   const bloc = document.createElement('div');
   bloc.innerHTML = bancBloc(st, p, '', true);
-  piste.innerHTML = bloc.querySelector('.banc-piste').innerHTML;
+  const pisteNeuve = bloc.querySelector('.banc-piste');
+  poserHTML(piste, pisteNeuve.innerHTML);
+  piste.dataset.largeur = pisteNeuve.dataset.largeur;
   banc.classList.toggle('vise', !!bloc.querySelector('.banc').classList.contains('vise'));
+  ajusterBancs(piste);
   brancherFentes(st, piste);
   brancherApercu(piste);
 }
@@ -870,7 +959,7 @@ function choisirMoitie(st, moitie) {
   if (piste) {
     const bloc = document.createElement('div');
     bloc.innerHTML = bancBloc(st, st.courant, '', true);
-    piste.innerHTML = bloc.querySelector('.banc-piste').innerHTML;
+    poserHTML(piste, bloc.querySelector('.banc-piste').innerHTML);
     brancherFentes(st, piste);
     brancherApercu(piste);
   }

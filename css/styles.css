@@ -1079,7 +1079,7 @@ body.sans-illus .barre .tc-seuil + .croix-non { height: .8em; bottom: 30%; }
    Gros Plan, d'un Plan Moyen, d'un Plan Large — et toute la hauteur d'une
    carte : on vise la place que la carte prendra, pas une flèche. */
 .banc-piste.lignes .bord .ecart.actif { width: auto; padding: 0; gap: 2px; }
-.banc-piste.lignes .bord .fente-choix { width: var(--ap, 135px); }
+.banc-piste.lignes .bord .fente-choix { width: calc(var(--ap, 135px) * var(--k, 1)); }
 .banc-piste.lignes .bord .fente-btn {
   width: 100%; height: 100%; writing-mode: horizontal-tb; transform: none;
   padding: 7px 9px; display: flex; align-items: center; justify-content: center;
@@ -1092,14 +1092,16 @@ body.sans-illus .barre .tc-seuil + .croix-non { height: .8em; bottom: 30%; }
 
 /* Le banc de montage : des séquences séparées par un écart. */
 .banc .sequence {
-  display: flex; gap: 2px; align-items: stretch; flex: 0 0 auto;
-  padding: 4px; border-radius: 8px; background: rgba(255,255,255,.06);
+  display: flex; gap: calc(2px * var(--k, 1)); align-items: stretch; flex: 0 0 auto;
+  padding: calc(4px * var(--k, 1)); border-radius: 8px; background: rgba(255,255,255,.06);
 }
 /* Un Plan Large fait 270 × 180, un Gros Plan la moitié : `LARGEUR_BANC`, dans
-   l'application, dit les mêmes largeurs. */
-.banc .moitie { height: 180px; border-radius: 4px; flex: 0 0 auto; font-size: 12.56px; }
-.banc .moitie.f-GP { width: 135px; }
-.banc .moitie.f-PL, .banc .moitie.f-DEP { width: 270px; }
+   l'application, dit les mêmes largeurs. `--k`, posé sur la piste par
+   l'application, réduit tout le banc pour qu'il tienne dans sa largeur : une
+   séquence longue ne déborde plus sur la colonne voisine. */
+.banc .moitie { height: calc(180px * var(--k, 1)); border-radius: 4px; flex: 0 0 auto; font-size: calc(12.56px * var(--k, 1)); }
+.banc .moitie.f-GP { width: calc(135px * var(--k, 1)); }
+.banc .moitie.f-PL, .banc .moitie.f-DEP { width: calc(270px * var(--k, 1)); }
 
 .banc .ecart { flex: 0 0 auto; width: 18px; }
 /* Les emplacements se rangent en bandes verticales, côte à côte : un
@@ -1152,16 +1154,17 @@ body.sans-illus .barre .tc-seuil + .croix-non { height: .8em; bottom: 30%; }
   top: auto; bottom: auto; left: 50%; right: auto;
   transform: translateX(-50%) scale(.94);
 }
-.fente-choix.vers-haut .apercu-pose { bottom: 0; transform-origin: center bottom; }
-.fente-choix.vers-bas .apercu-pose { top: 0; transform-origin: center top; }
+/* L'aperçu d'une nouvelle séquence reste DANS le banc : en tête, il descend
+   sur la première ligne ; en fin, il remonte sur la dernière. Tourné vers
+   l'extérieur, il passait par-dessus la rivière ou le banc voisin. */
+.fente-choix.vers-haut .apercu-pose { top: 0; transform-origin: center top; }
+.fente-choix.vers-bas .apercu-pose { bottom: 0; transform-origin: center bottom; }
 .fente-choix.ouverte.vers-haut .apercu-pose,
 .fente-choix.ouverte.vers-bas .apercu-pose { transform: translateX(-50%) scale(1); }
-/* Pendant qu'on vise, le banc laisse déborder : l'aperçu s'avance dans la
-   marge du banc, là où la carte ira. */
-.banc.vise { overflow: visible; }
-/* Sur un écran étroit, une seule carte est déjà plus large que le banc : il
-   garde son défilement, même pendant qu'on vise. */
-@media (max-width: 760px) { .banc.vise { overflow-x: auto; overflow-y: hidden; } }
+/* Le banc ne laisse jamais rien déborder, même pendant qu'on vise : l'échelle
+   `--k` lui fait la place des emplacements de pose. Il ne défile que sur un
+   écran trop étroit pour des cartes encore lisibles (`.serre`). */
+.banc.vise { overflow-x: auto; overflow-y: hidden; }
 /* Toute la carte en pointillés se clique, pas seulement son étiquette : c'est
    là que le regard est, et c'est la cible la plus large. */
 .fente-choix.ouverte .apercu-pose {
@@ -1177,9 +1180,9 @@ body.sans-illus .barre .tc-seuil + .croix-non { height: .8em; bottom: 30%; }
    barrer ce qu'on est venu regarder. */
 .fente-choix.ouverte .fente-btn { position: relative; z-index: 1; }
 
-.apercu-pose .moitie { height: 180px; border-radius: 4px; font-size: 12.56px; display: flex; }
-.apercu-pose .moitie.f-GP { width: 135px; }
-.apercu-pose .moitie.f-PL, .apercu-pose .moitie.f-DEP { width: 270px; }
+.apercu-pose .moitie { height: calc(180px * var(--k, 1)); border-radius: 4px; font-size: calc(12.56px * var(--k, 1)); display: flex; }
+.apercu-pose .moitie.f-GP { width: calc(135px * var(--k, 1)); }
+.apercu-pose .moitie.f-PL, .apercu-pose .moitie.f-DEP { width: calc(270px * var(--k, 1)); }
 
 /* Un plan présenté seul (choix de face, Plan de départ) garde sa proportion. */
 /* Une carte qui ne porte qu'un plan se règle sur lui : `auto` la ferait

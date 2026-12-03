@@ -81,6 +81,9 @@ Cartes Objectif, modes, sets, Atelier) sans demande de l'auteur.
 - Matériel en trois couches : la boîte (le code) → publié (`materiel.json`) → local (`edit.cfg`). Clé
   d'un plan : `GP13` pour un Gros Plan, `5` pour un Plan Large ou un Plan de départ.
 - Mode partagé : Matériel, Laboratoire et Versions restent fermés (`ECRANS_FERMES` dans `app.js`).
+- Rendu : `html()` passe par `poserHTML`, qui reprend les images déjà affichées (sinon Safari fait
+  clignoter les cartes à chaque coup) ; les bancs se mettent à l'échelle de leur largeur (`--k`,
+  `ajusterBancs`, `largeurPiste`) — rien ne déborde, et viser une carte ne change pas l'échelle.
 - Hors ligne (iPhone, iPad : Partager → « Sur l'écran d'accueil ») : `sw.js` reste réseau d'abord mais
   garde une copie complète du site ; sa liste `FICHIERS` (avec empreintes) est écrite par
   `versionner.mjs` — tout fichier de `css/`, `js/`, `assets/` y entre seul. `manifest.webmanifest`,

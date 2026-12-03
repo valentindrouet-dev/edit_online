@@ -1,8 +1,16 @@
 // Compteur de version — incrémenter à chaque modification livrée.
-export const VERSION = '4.1.29';
-export const BUILD_DATE = '2026-12-03 14:04';
+export const VERSION = '4.1.30';
+export const BUILD_DATE = '2026-12-03 14:24';
 
 export const CHANGELOG = [
+  {
+    v: '4.1.30',
+    date: '03/12/2026',
+    items: [
+      "<b>Table plus stable</b> : les cartes ne clignotent plus à chaque coup ni à chaque sélection — les images déjà affichées sont gardées au lieu d'être rechargées.",
+      "<b>Plus rien ne déborde</b> : un banc trop long réduit ses cartes pour tenir dans sa largeur, au lieu de passer sur la colonne de droite ; l'aperçu de pose reste dans le banc et l'échelle ne bouge pas quand on sélectionne une carte.",
+    ],
+  },
   {
     v: '4.1.29',
     date: '03/12/2026',

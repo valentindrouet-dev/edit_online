@@ -1,6 +1,6 @@
 {
-  "version": "4.1.29",
-  "date": "2026-12-03 14:04",
+  "version": "4.1.30",
+  "date": "2026-12-03 14:24",
   "modules": [
     "js/ai.js",
     "js/anim.js",
