@@ -1,8 +1,15 @@
 // Compteur de version — incrémenter à chaque modification livrée.
-export const VERSION = '4.1.30';
-export const BUILD_DATE = '2026-12-03 14:24';
+export const VERSION = '4.1.31';
+export const BUILD_DATE = '2026-12-03 15:50';
 
 export const CHANGELOG = [
+  {
+    v: '4.1.31',
+    date: '03/12/2026',
+    items: [
+      "<b>Les duos comptent dans tout le montage</b> : GP04, GP05, GP06 et GP12 rapportent 2 points par duo d'icônes réuni dans le montage entier, et non plus dans leur seule séquence.",
+    ],
+  },
   {
     v: '4.1.30',
     date: '03/12/2026',

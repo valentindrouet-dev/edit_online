@@ -58,7 +58,7 @@ Cartes Objectif, modes, sets, Atelier) sans demande de l'auteur.
   quand la pioche est vide, l'Entracte (L10).
 - En cas de doute sur l'assemblage ou la lecture d'une carte, les **planches et images de l'auteur**
   font foi — et pour la lecture des pouvoirs, ses **aides de jeu** (`assets/aides/` : ICONES, EFFETS,
-  SCORE) : ×icône = tout le montage, ×duo = la séquence, ◁ ▷ = la séquence, ◁◁ / ▷▷ = avant / après
+  SCORE) : ×icône = tout le montage, ×duo = tout le montage (l'auteur l'a tranché ; l'aide EFFETS dit « la séquence »), ◁ ▷ = la séquence, ◁◁ / ▷▷ = avant / après
   dans tout le montage, la carte exclue.
 
 ## Règles du projet
