@@ -41,7 +41,8 @@ Les règles complètes sont sur l'écran **Règles** du site.
 index.html              amorçage : demande la version publiée, puis charge le code
 version.json            version publiée, relue hors cache (généré)
 materiel.json           le matériel publié : retouches et assemblage que tout le monde reçoit
-sw.js                   service worker réseau d'abord
+sw.js                   service worker réseau d'abord + copie complète hors ligne (liste générée)
+manifest.webmanifest    application d'écran d'accueil (iPhone, iPad) ; icônes assets/marque/icone-*
 outils/publier.mjs      publie une version en une commande
 outils/verifier.mjs     contrôle rapide (≈ 15 s) : moteur, chargement, écrans
 outils/versionner.mjs   version.json et cache du service worker
@@ -78,7 +79,9 @@ ancien fichier :
 1. `index.html` ne cite **aucune** version : il demande d'abord `version.json` hors cache, y lit la
    version et la liste des modules, et pose une **table d'imports** qui fait charger chacun à
    `?v=VERSION`. Les modules s'importent entre eux sans numéro (`from './data.js'`) ;
-2. `outils/versionner.mjs` écrit `version.json` et renomme le cache du service worker.
+2. `outils/versionner.mjs` écrit `version.json`, renomme le cache du service worker et y écrit la
+   liste des fichiers du site avec leur empreinte : la copie hors ligne ne retélécharge que ce qui a
+   changé.
 
 Publier tient en une commande — elle monte la version (`4.1.NN`), ajoute l'entrée du journal, lance
 le versionneur, relit la syntaxe de tous les modules, commite et pousse :

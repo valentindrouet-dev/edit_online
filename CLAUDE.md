@@ -81,6 +81,10 @@ Cartes Objectif, modes, sets, Atelier) sans demande de l'auteur.
 - Matériel en trois couches : la boîte (le code) → publié (`materiel.json`) → local (`edit.cfg`). Clé
   d'un plan : `GP13` pour un Gros Plan, `5` pour un Plan Large ou un Plan de départ.
 - Mode partagé : Matériel, Laboratoire et Versions restent fermés (`ECRANS_FERMES` dans `app.js`).
+- Hors ligne (iPhone, iPad : Partager → « Sur l'écran d'accueil ») : `sw.js` reste réseau d'abord mais
+  garde une copie complète du site ; sa liste `FICHIERS` (avec empreintes) est écrite par
+  `versionner.mjs` — tout fichier de `css/`, `js/`, `assets/` y entre seul. `manifest.webmanifest`,
+  icônes `assets/marque/icone-*.png`.
 
 ## Sécurité — non négociable
 

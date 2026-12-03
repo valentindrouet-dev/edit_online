@@ -1,0 +1,16 @@
+{
+  "name": "EDIT — plateforme de jeu",
+  "short_name": "EDIT",
+  "description": "EDIT, jeu de montage de cartes Plans — Big Budi Games.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf5e7",
+  "theme_color": "#141018",
+  "icons": [
+    { "src": "assets/marque/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/marque/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/marque/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

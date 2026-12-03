@@ -84,7 +84,7 @@ async function lancer(chromium) {
 
 const { chromium } = await trouverPlaywright();
 const navigateur = await lancer(chromium);
-const page = await (await navigateur.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+const page = await (await navigateur.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' })).newPage();
 const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) erreurs.push(m.text()); });

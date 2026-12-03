@@ -9,10 +9,13 @@
 // du numéro de js/version.js :
 //   · version.json — la version et la liste des modules, que l'amorce
 //     d'index.html relit sans cache pour charger chaque module à `?v=VERSION` ;
-//   · sw.js — le nom du cache, ce qui purge celui de la version précédente.
+//   · sw.js — le nom du cache, ce qui purge celui de la version précédente, et
+//     la liste des fichiers du site avec leur empreinte : c'est la copie
+//     complète qui fait marcher l'application hors ligne (iPhone, iPad).
 // Il signale au passage les images de cartes trop lourdes.
 
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,18 +65,40 @@ for (const chemin of modules('js')) {
 }
 listeModules.sort();
 
-// --- Nom du cache du service worker ----------------------------------------
-// Changer le nom purge les caches des versions précédentes à l'activation.
-
-const sw = lire('sw.js');
-const swMaj = sw.replace(/const CACHE = '[^']*';/, `const CACHE = 'edit-${VERSION}';`);
-if (swMaj !== sw) ecrire('sw.js', swMaj);
-
 // --- Version publiée, lisible sans passer par les modules ------------------
 
 // La liste des modules voyage avec la version : c'est d'elle que l'amorce tire
 // la table d'imports. Un module ajouté dans js/ y entre tout seul.
 ecrire('version.json', `${JSON.stringify({ version: VERSION, date: DATE, modules: listeModules }, null, 2)}\n`);
+
+// --- Service worker : nom du cache et copie hors ligne -----------------------
+// Changer le nom purge les caches des versions précédentes à l'activation. La
+// liste FICHIERS dit tout ce que l'application doit emporter pour marcher sans
+// réseau ; l'empreinte de chaque fichier permet au worker suivant de reprendre
+// les inchangés sans les retélécharger. Un fichier déposé dans css/, js/ ou
+// assets/ y entre tout seul.
+
+const RACINE_SITE = ['index.html', 'version.json', 'materiel.json', 'manifest.webmanifest'];
+const DOSSIERS_SITE = ['css', 'js', 'assets'];
+const EXT_SITE = /\.(html|json|webmanifest|css|js|webp|png|jpe?g|svg|avif|woff2?|ttf|otf)$/i;
+function* fichiersSite(dossier) {
+  for (const e of readdirSync(join(racine, dossier), { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    if (e.isDirectory()) yield* fichiersSite(`${dossier}/${e.name}`);
+    else if (EXT_SITE.test(e.name)) yield `${dossier}/${e.name}`;
+  }
+}
+const listeSite = [...RACINE_SITE.filter((f) => existsSync(join(racine, f))),
+  ...DOSSIERS_SITE.flatMap((d) => [...fichiersSite(d)])];
+const empreinte = (f) => createHash('sha256').update(readFileSync(join(racine, f))).digest('hex').slice(0, 12);
+const blocFichiers = `const FICHIERS = {\n${listeSite.map((f) => `  ${JSON.stringify(f)}: '${empreinte(f)}',`).join('\n')}\n};`;
+const poidsSite = listeSite.reduce((s, f) => s + statSync(join(racine, f)).size, 0);
+
+const sw = lire('sw.js');
+const swMaj = sw.replace(/const CACHE = '[^']*';/, `const CACHE = 'edit-${VERSION}';`)
+  .replace(/(\/\/ <fichiers>[^\n]*\n)[\s\S]*?(\n\/\/ <\/fichiers>)/, (_, a, z) => `${a}${blocFichiers}${z}`);
+if (!swMaj.includes(blocFichiers)) throw new Error('sw.js : balises <fichiers> introuvables');
+if (swMaj !== sw) ecrire('sw.js', swMaj);
 
 // --- Le poids des cartes ----------------------------------------------------
 // Une image hors de proportion coûte cher à CHAQUE affichage : le navigateur la
@@ -93,6 +118,7 @@ for (const f of readdirSync(join(racine, 'assets', 's41'))) {
 
 console.log(`v${VERSION} — ${listeModules.length} modules en table d'imports`
   + `${touches ? ` (${touches} estampille(s) ancienne(s) retirée(s))` : ''}, sw.js et version.json à jour`
+  + ` · hors ligne : ${listeSite.length} fichiers, ${(poidsSite / 1048576).toFixed(1)} Mo`
   + ` · ${nbCartes} cartes.`);
 if (lourdes.length) {
   console.log(`\n⚠  ${lourdes.length} carte(s) au-dessus de ${

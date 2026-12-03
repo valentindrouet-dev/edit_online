@@ -1,8 +1,16 @@
 // Compteur de version — incrémenter à chaque modification livrée.
-export const VERSION = '4.1.28';
-export const BUILD_DATE = '2026-11-20 15:52';
+export const VERSION = '4.1.29';
+export const BUILD_DATE = '2026-12-03 14:04';
 
 export const CHANGELOG = [
+  {
+    v: '4.1.29',
+    date: '03/12/2026',
+    items: [
+      "<b>EDIT hors ligne sur iPhone et iPad</b> : ajouté à l'écran d'accueil, le site garde une copie complète (cartes comprises, 19 Mo) et s'ouvre sans connexion.",
+      "Icône d'application et manifeste ; à chaque publication, seuls les fichiers modifiés sont retéléchargés.",
+    ],
+  },
   {
     v: '4.1.28',
     date: '20/11/2026',

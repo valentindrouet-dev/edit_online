@@ -6,6 +6,15 @@
 <title>EDIT — plateforme de jeu</title>
 <meta name="description" content="EDIT, jeu de placement de cartes Plans dans un banc de montage. Plateforme de jeu et laboratoire d'équilibrage — Big Budi Games.">
 <link rel="stylesheet" href="css/styles.css">
+<!-- Application d'écran d'accueil (iPhone, iPad, Android) : Partager → « Sur l'écran
+     d'accueil ». Le service worker en garde une copie complète pour le hors ligne. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/marque/icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EDIT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#141018">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='6' fill='%23141018'/><path d='M14 14h40l-6 36H8z' fill='%23f3b313'/></svg>">
 </head>
 <body>
@@ -58,13 +67,45 @@
   } catch (e) {
     // Dernier recours : sans la version, on tente le module nu.
     if (version) { try { await import('./js/app.js'); } catch { throw e; } } else throw e;
-  }
-
-  // Le service worker force ensuite chaque fichier à repasser par le réseau.
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  } finally {
+    horsLigne();
   }
 })();
+
+// ---------------------------------------------------------------------------
+// Hors ligne — le service worker, une fois l'application chargée
+// ---------------------------------------------------------------------------
+// En ligne, il fait repasser chaque fichier par le réseau. Il garde aussi une
+// copie complète du site (cartes comprises) : l'application de l'écran
+// d'accueil s'ouvre alors sans connexion. Pendant le premier téléchargement —
+// ou une grosse mise à jour —, une pastille en bas de l'écran en dit l'avancée.
+function horsLigne() {
+  if (!('serviceWorker' in navigator)) return;
+  let pastille = null;
+  const montrer = (texte, fin) => {
+    if (!pastille) {
+      pastille = document.createElement('div');
+      pastille.setAttribute('role', 'status');
+      pastille.style.cssText = 'position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));'
+        + 'z-index:9999;padding:6px 12px;font:600 14px/1.3 "Fira Sans",system-ui,sans-serif;'
+        + 'background:#fbf5e7;color:#141018;border:3px solid #141018;border-radius:4px;'
+        + 'box-shadow:3px 3px 0 #141018;transition:opacity .6s;pointer-events:none';
+      document.body.appendChild(pastille);
+    }
+    pastille.textContent = texte;
+    if (fin) setTimeout(() => { pastille.style.opacity = '0'; setTimeout(() => pastille.remove(), 700); }, 4000);
+  };
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const m = e.data;
+    if (!m || m.type !== 'edit-copie') return;
+    if (m.fini) montrer(`✓ EDIT ${m.version} est prêt hors ligne`, true);
+    else montrer(`Copie hors ligne… ${m.total ? Math.round((100 * m.fait) / m.total) : 0} %`);
+  });
+  navigator.serviceWorker.startMessages();
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  // Une copie qu'iOS ne doit pas effacer pour faire de la place.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
 </script>
 </body>
 </html>
