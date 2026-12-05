@@ -15,16 +15,16 @@
 // Le mode en ligne (Supabase) reste, lui, affaire de réseau : les requêtes vers
 // d'autres sites ne passent pas par ici.
 
-const CACHE = 'edit-4.1.31';
+const CACHE = 'edit-4.1.32';
 
 // <fichiers> — écrit par outils/versionner.mjs, ne pas modifier à la main
 const FICHIERS = {
   "index.html": 'e3b30faf93d6',
-  "version.json": 'a0987be218a3',
+  "version.json": '96b616a76299',
   "materiel.json": '46dce87a6966',
   "manifest.webmanifest": 'b390d6be3be6',
   "css/styles.css": '9aff7cdc2415',
-  "js/ai.js": '68c8dba60b07',
+  "js/ai.js": 'b74d89afb2bd',
   "js/anim.js": '9213dca48d2c',
   "js/app.js": 'bee11bb42d6b',
   "js/cards.js": '1074aca612bc',
@@ -44,7 +44,7 @@ const FICHIERS = {
   "js/publie.js": '62d2ee36aeee',
   "js/regles.js": 'd65f78d4734d',
   "js/scoring.js": '2a69005f18bb',
-  "js/version.js": '31ac368b9bea',
+  "js/version.js": '1faec5a42d1c',
   "js/visuels.js": '67c8898d7d9d',
   "assets/aides/EFFETS.webp": 'eb4b46b33e27',
   "assets/aides/ICONES.webp": '3ca10a993ed4',

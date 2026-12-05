@@ -1,8 +1,16 @@
 // Compteur de version — incrémenter à chaque modification livrée.
-export const VERSION = '4.1.31';
-export const BUILD_DATE = '2026-12-03 15:50';
+export const VERSION = '4.1.32';
+export const BUILD_DATE = '2026-12-05 12:17';
 
 export const CHANGELOG = [
+  {
+    v: '4.1.32',
+    date: '05/12/2026',
+    items: [
+      "<b>L'IA monte enfin le L5</b> : elle estime ce que « 2 × Raccord » rapportera en fin de partie (montages d'essai sur la vraie pioche), et non plus sur le banc vide, où il ne valait rien.",
+      "Le choix de la face de départ se fait par tirage pondéré : la meilleure face l'emporte le plus souvent, l'autre garde sa chance — le L16 n'est plus jamais écarté.",
+    ],
+  },
   {
     v: '4.1.31',
     date: '03/12/2026',

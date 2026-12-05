@@ -8,10 +8,11 @@
 
 import {
   coupsSurBanc, coupsPossibles, appliquer, optionsDerushage, cartesOffertes, choixDepart, limiteSequences,
-  limitePlans, placeDuCote, plansDuCote, peutDefausser,
+  limitePlans, placeDuCote, plansDuCote, peutDefausser, plansVisibles,
 } from './engine.js';
 import {
   compter, bonusRegle, chutierOuvert, plansComptes, bonusRaccord, estRaccordSimple, tousLesPlans, cfgDeTable,
+  valeurObjectif,
 } from './scoring.js';
 import { objsDe, moitiesDe } from './data.js';
 import { PROFILS_IA } from './config.js';
@@ -369,6 +370,78 @@ export function valeurDepartDesDroits(plan, state) {
   return v;
 }
 
+/**
+ * Ce que le POUVOIR QUI COMPTE d'un Plan de départ rapportera en fin de partie.
+ * Sur un banc vide, « 2 × Raccord » ne vaut rien : il n'y a encore aucun
+ * Raccord. Le L5 perdait donc toujours contre sa face voisine, dont le pouvoir
+ * de règle est estimé sur toute la partie — l'IA ne le montait jamais.
+ *
+ * On joue donc quelques montages d'essai sur la pioche réelle : à chaque tour,
+ * deux cartes s'offrent, et l'on garde le plan qui sert le mieux le départ —
+ * l'IA, une fois le départ posé, poursuit ce qu'il récompense. La moyenne de ce
+ * que le départ y marque est sa valeur. Tirage reproductible, et gardé en
+ * mémoire pour une même boîte : la projection ne coûte qu'une fois.
+ */
+const projections = new Map();
+const ESSAIS_PROJECTION = 24;
+const OFFRE_PROJECTION = 2;
+
+function hasardDe(texte) {
+  let h = 2166136261;
+  for (let i = 0; i < texte.length; i++) h = Math.imul(h ^ texte.charCodeAt(i), 16777619);
+  return () => {
+    h = (h + 0x6D2B79F5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function valeurDepartProjetee(plan, state) {
+  const objs = objsDe(plan).filter(Boolean);
+  const pioche = [...state.pioche, ...state.riviere];
+  if (!objs.length || !pioche.length) return 0;
+  const cle = `${plan.num}|${state.cfg.tours}|${pioche.map((c) => c.id).sort().join(',')}`;
+  if (projections.has(cle)) return projections.get(cle);
+
+  const rand = hasardDe(cle);
+  const depart = { ...plan, carteId: 'depart', depart: true };
+  const tours = Math.max(1, (state.cfg.tours || 12) - 1);
+  const marque = (banc, seq) => objs.reduce((s, o) => s + (valeurObjectif(o, seq, banc, state.cfg, depart) || 0), 0);
+  let somme = 0;
+  for (let e = 0; e < ESSAIS_PROJECTION; e++) {
+    const reste = pioche.slice();
+    const pris = [];
+    for (let t = 0; t < tours && reste.length; t++) {
+      let meilleur = null;
+      let note = -Infinity;
+      for (let k = 0; k < OFFRE_PROJECTION && reste.length; k++) {
+        const [carte] = reste.splice(Math.floor(rand() * reste.length), 1);
+        for (const pl of plansVisibles(carte)) {
+          const seq = [depart, ...pris, pl];
+          const n = marque({ sequences: [seq] }, seq) + rand() * 0.01;
+          if (n > note) { note = n; meilleur = pl; }
+        }
+      }
+      if (meilleur) pris.push(meilleur);
+    }
+    // Le montage d'essai : le départ ouvre la première séquence, chaque Plan
+    // Large en ouvre une autre (trois au plus), les Gros Plans comblent la plus
+    // courte.
+    const sequences = [[depart]];
+    for (const pl of pris) {
+      if (pl.format === 'PL' && sequences.length < 3) { sequences.push([pl]); continue; }
+      const libre = sequences.filter((sq) => sq.length < 7).sort((a, b) => a.length - b.length)[0]
+        || sequences[sequences.length - 1];
+      libre.push(pl);
+    }
+    somme += marque({ sequences }, sequences[0]);
+  }
+  const v = somme / ESSAIS_PROJECTION;
+  projections.set(cle, v);
+  return v;
+}
+
 export function choisirDepart(state, p, rand = Math.random) {
   const profil = PROFILS_IA[state.joueurs[p].type] || PROFILS_IA.EQUILIBRE;
   const options = choixDepart(state, p);
@@ -378,7 +451,9 @@ export function choisirDepart(state, p, rand = Math.random) {
     const banc = { sequences: [[{ ...o.plan, carteId: 'depart', depart: true }]] };
     // Ce que ce départ vaudrait sur un montage déjà étoffé : on l'approche en
     // mesurant ce qu'il rapporte seul, plus la richesse de ses icônes.
-    const seul = compter(banc, state.cfg).total;
+    // Pour un départ dont le pouvoir compte — le L5, « 2 × Raccord » —, ce qu'il
+    // rapportera en fin de partie, pas sur le banc vide.
+    const seul = Math.max(compter(banc, state.cfg).total, valeurDepartProjetee(o.plan, state));
     const richesse = o.plan.el.length * 0.7;
     // Et ce que son POUVOIR DE RÈGLE vaudra sur toute la partie.
     const droits = valeurDepartDesDroits(o.plan, state);
@@ -386,5 +461,13 @@ export function choisirDepart(state, p, rand = Math.random) {
       + (profil.bruit ? (rand() - 0.5) * profil.bruit * 4 : 0) };
   });
   notes.sort((a, b) => b.note - a.note);
+  // Un tirage pondéré plutôt que le maximum sec : la meilleure face l'emporte
+  // le plus souvent, l'autre garde sa chance quand l'écart est mince. Sans cela,
+  // une face toujours battue — le L16 face au L5 ou au L7 — n'était jamais
+  // montée, et le Laboratoire ne pouvait rien en dire.
+  const T = 2;
+  const poids = notes.map((x) => Math.exp((x.note - notes[0].note) / T));
+  let r = rand() * poids.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < notes.length; i++) { r -= poids[i]; if (r <= 0) return notes[i].o; }
   return notes[0].o;
 }
